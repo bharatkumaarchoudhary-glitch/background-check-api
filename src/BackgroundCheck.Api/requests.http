@@ -1,0 +1,60 @@
+@host = http://localhost:5199
+@recruiter = dev-recruiter-key
+@vendor = dev-vendor-key
+@adjudicator = dev-adjudicator-key
+# Paste ids from the create response:
+@orderId = 00000000-0000-0000-0000-000000000000
+@checkId = 00000000-0000-0000-0000-000000000000
+
+### Create an order (send it twice: the second call returns the same order)
+POST {{host}}/api/orders
+Content-Type: application/json
+X-Api-Key: {{recruiter}}
+Idempotency-Key: req-2041-attempt
+
+{
+  "employerReference": "REQ-2041",
+  "candidate": {
+    "fullName": "Jordan Ellis",
+    "email": "jordan@example.com",
+    "dateOfBirth": "1990-06-15",
+    "nationalIdLast4": "4821"
+  },
+  "checks": ["CriminalCounty", "EmploymentVerification"]
+}
+
+### Vendor starts a check
+POST {{host}}/api/orders/{{orderId}}/checks/{{checkId}}/start
+X-Api-Key: {{vendor}}
+
+### Vendor reports a result (If-Match is optional: use the ETag from the last response)
+POST {{host}}/api/orders/{{orderId}}/checks/{{checkId}}/result
+Content-Type: application/json
+X-Api-Key: {{vendor}}
+
+{ "result": "Consider", "summary": "Misdemeanor record, 2015, county court" }
+
+### Reviewer starts the adverse action process
+POST {{host}}/api/orders/{{orderId}}/adjudication
+Content-Type: application/json
+X-Api-Key: {{adjudicator}}
+
+{ "decision": "StartAdverseAction" }
+
+### Candidate disputes (recorded by the recruiter)
+POST {{host}}/api/orders/{{orderId}}/disputes
+Content-Type: application/json
+X-Api-Key: {{recruiter}}
+
+{ "reason": "The record belongs to a different person with the same name" }
+
+### Reviewer resolves the dispute
+POST {{host}}/api/orders/{{orderId}}/disputes/resolution
+Content-Type: application/json
+X-Api-Key: {{adjudicator}}
+
+{ "outcome": "RecordCorrected" }
+
+### Full audit trail
+GET {{host}}/api/orders/{{orderId}}/audit
+X-Api-Key: {{recruiter}}
